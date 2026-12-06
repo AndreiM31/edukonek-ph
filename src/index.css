@@ -1,0 +1,14 @@
+/* src/index.css */
+@import "tailwindcss";
+
+html,
+body,
+#root {
+  width: 100%;
+  min-height: 100dvh; /* Adapts to mobile browser address bars */
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  background-color: #020617; /* slate-950 */
+  color: #f8fafc;
+}

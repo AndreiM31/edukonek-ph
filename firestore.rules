@@ -1,0 +1,10 @@
+// PROTOTYPE ONLY - anyone with your site link can read and write everything.
+// Fine for a class demo; replace with Firebase Auth + proper rules before real use.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}
