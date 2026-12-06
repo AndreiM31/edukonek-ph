@@ -4,8 +4,8 @@ import { REGIONS, getCities, getSchools } from './luzonSchools';
 import { getRoleOptions } from './helpers';
 import { loginUser } from './users';
 
-const inputCls = 'w-full p-2.5 bg-slate-900 border border-slate-700 rounded-lg text-sm';
-const labelCls = 'block text-xs text-slate-400 mb-1';
+const inputCls = 'w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm';
+const labelCls = 'block text-xs text-slate-500 mb-1';
 
 export default function Login({ onLoginSuccess, onSwitchToSignUp }) {
   const [academicLevel, setAcademicLevel] = useState(''); // 'Primary' | 'Secondary' | 'Tertiary'
@@ -78,6 +78,15 @@ export default function Login({ onLoginSuccess, onSwitchToSignUp }) {
     }
     setChecking(false);
 
+    if (matchedUser && matchedUser.status === 'pending') {
+      setErrorMsg('Your account is still waiting for approval from an admin of your school. Please check back later.');
+      return;
+    }
+    if (matchedUser && matchedUser.status === 'rejected') {
+      setErrorMsg('Your admin account request was declined. Please contact your school.');
+      return;
+    }
+
     if (matchedUser) {
       setFailedAttempts(0);
       setErrorMsg('');
@@ -125,26 +134,26 @@ export default function Login({ onLoginSuccess, onSwitchToSignUp }) {
 
   return (
     <div className="w-full max-w-md mx-auto">
-      <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 space-y-4 shadow-2xl relative">
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-2xl relative">
         {isFrozen && (
-          <div className="p-3 bg-red-950/90 border border-red-600 rounded-xl text-center space-y-1">
-            <p className="text-sm font-bold text-red-300">Login Section Frozen</p>
-            <p className="text-xs text-red-200">
+          <div className="p-3 bg-red-50 border border-red-300 rounded-xl text-center space-y-1">
+            <p className="text-sm font-bold text-red-600">Login Section Frozen</p>
+            <p className="text-xs text-red-700">
               Too many failed attempts. Try again in{' '}
-              <span className="font-mono font-bold text-white">{lockoutSeconds}s</span>.
+              <span className="font-mono font-bold text-slate-900">{lockoutSeconds}s</span>.
             </p>
           </div>
         )}
 
         <div>
-          <h2 className="text-xl font-bold text-white">Log In</h2>
-          <p className="text-xs text-slate-400 mt-0.5">Sign in to see your school's announcements.</p>
+          <h2 className="text-xl font-bold text-slate-900">Log In</h2>
+          <p className="text-xs text-slate-500 mt-0.5">Sign in to see your school's announcements.</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3">
           {/* 1. EDUCATION LEVEL */}
           <div>
-            <label className="block text-xs font-semibold uppercase text-slate-400 mb-1.5">
+            <label className="block text-xs font-semibold uppercase text-slate-500 mb-1.5">
               Education Level
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -156,8 +165,8 @@ export default function Login({ onLoginSuccess, onSwitchToSignUp }) {
                   onClick={() => handleLevelChange(level)}
                   className={`py-2.5 rounded-lg text-sm font-semibold border transition disabled:opacity-50 ${
                     academicLevel === level
-                      ? 'bg-blue-600 text-white border-blue-400'
-                      : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-700'
+                      ? 'bg-orange-500 text-white border-orange-400'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                   }`}
                 >
                   {level}
@@ -170,7 +179,7 @@ export default function Login({ onLoginSuccess, onSwitchToSignUp }) {
             <>
               {/* 2. ROLE */}
               <div>
-                <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">
+                <label className="block text-xs font-semibold uppercase text-slate-500 mb-1">
                   What are you?
                 </label>
                 <select
@@ -180,7 +189,7 @@ export default function Login({ onLoginSuccess, onSwitchToSignUp }) {
                     setCategory(e.target.value);
                     setErrorMsg('');
                   }}
-                  className="w-full p-2.5 bg-slate-950 border border-blue-500/60 rounded-lg text-sm font-semibold text-blue-300 disabled:opacity-50"
+                  className="w-full p-2.5 bg-white border border-orange-300 rounded-lg text-sm font-semibold text-orange-700 disabled:opacity-50"
                 >
                   {getRoleOptions(academicLevel).map(([value, text]) => (
                     <option key={value} value={value}>{text}</option>
@@ -189,7 +198,7 @@ export default function Login({ onLoginSuccess, onSwitchToSignUp }) {
               </div>
 
               {/* 3. REGION -> CITY -> SCHOOL */}
-              <p className="text-xs text-blue-300 bg-blue-500/10 border border-blue-500/30 rounded-lg px-3 py-2">
+              <p className="text-xs text-orange-700 bg-orange-50 border border-orange-200 rounded-lg px-3 py-2">
                 📍 Choose the location of the <strong>school you study or work at</strong> — not your home address.
               </p>
 
@@ -288,24 +297,24 @@ export default function Login({ onLoginSuccess, onSwitchToSignUp }) {
           )}
 
           {errorMsg && !isFrozen && (
-            <p className="text-xs text-amber-400 font-medium">{errorMsg}</p>
+            <p className="text-xs text-amber-600 font-medium">{errorMsg}</p>
           )}
 
           <button
             type="submit"
             disabled={isFrozen || checking || !academicLevel}
-            className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700 disabled:text-slate-400 font-bold rounded-lg text-sm transition"
+            className="w-full py-2.5 bg-orange-500 hover:bg-orange-400 disabled:bg-slate-100 disabled:text-slate-500 font-bold rounded-lg text-sm transition text-white"
           >
             {isFrozen ? `Locked (${lockoutSeconds}s)` : checking ? 'Checking...' : 'Log In'}
           </button>
         </form>
 
-        <p className="text-xs text-center text-slate-400">
+        <p className="text-xs text-center text-slate-500">
           Haven't created an account yet?{' '}
           <button
             disabled={isFrozen}
             onClick={onSwitchToSignUp}
-            className="text-emerald-400 hover:underline font-semibold disabled:opacity-50"
+            className="text-emerald-600 hover:underline font-semibold disabled:opacity-50"
           >
             Sign Up
           </button>

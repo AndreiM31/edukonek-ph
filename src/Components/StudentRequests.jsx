@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import { REQUEST_TYPES, TYPE_LABELS, formatDateTime, sameSchool } from './store';
 
-const inputCls = 'w-full p-2.5 bg-slate-900 border border-slate-700 rounded-lg text-sm';
-const labelCls = 'block text-xs text-slate-400 mb-1';
+const inputCls = 'w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm';
+const labelCls = 'block text-xs text-slate-500 mb-1';
 const FLOW = ['Submitted', 'Under Review', 'Resolved'];
 
 export function StatusTracker({ status }) {
   if (status === 'Closed') {
     return (
-      <span className="inline-block px-2.5 py-0.5 text-[11px] font-bold bg-slate-700 text-slate-300 border border-slate-600 rounded-full">
+      <span className="inline-block px-2.5 py-0.5 text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-300 rounded-full">
         Closed
       </span>
     );
@@ -23,8 +23,8 @@ export function StatusTracker({ status }) {
               i === current
                 ? 'bg-emerald-500 text-slate-950 border-emerald-400'
                 : i < current
-                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                : 'bg-slate-900 text-slate-500 border-slate-700'
+                ? 'bg-emerald-100 text-emerald-700 border-emerald-300'
+                : 'bg-slate-50 text-slate-400 border-slate-200'
             }`}
           >
             {step}
@@ -85,8 +85,8 @@ export default function StudentRequests({ user, requests, onSubmit }) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
       {/* NEW SUBMISSION */}
-      <form onSubmit={handleSubmit} className="bg-slate-800 border border-slate-700 rounded-2xl p-5 space-y-3 h-fit">
-        <h2 className="text-lg font-bold text-emerald-400">New Request / Report</h2>
+      <form onSubmit={handleSubmit} className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 h-fit">
+        <h2 className="text-lg font-bold text-emerald-600">New Request / Report</h2>
 
         <div className="grid grid-cols-2 gap-2">
           {Object.keys(REQUEST_TYPES).map((t) => (
@@ -96,8 +96,8 @@ export default function StudentRequests({ user, requests, onSubmit }) {
               onClick={() => changeType(t)}
               className={`py-2.5 rounded-lg text-xs font-semibold border transition ${
                 type === t
-                  ? 'bg-blue-600 text-white border-blue-400'
-                  : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-700'
+                  ? 'bg-orange-500 text-white border-orange-400'
+                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
               }`}
             >
               {TYPE_LABELS[t]}
@@ -131,7 +131,7 @@ export default function StudentRequests({ user, requests, onSubmit }) {
         </div>
 
         {type === 'Report' && (
-          <label className="flex items-start gap-3 p-3 bg-slate-900 border border-slate-700 rounded-lg cursor-pointer">
+          <label className="flex items-start gap-3 p-3 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer">
             <input
               type="checkbox"
               checked={anonymous}
@@ -139,8 +139,8 @@ export default function StudentRequests({ user, requests, onSubmit }) {
               className="mt-0.5 h-4 w-4 accent-emerald-500"
             />
             <span className="text-sm">
-              <span className="font-semibold text-white">Submit anonymously</span>
-              <span className="block text-xs text-slate-400">
+              <span className="font-semibold text-slate-900">Submit anonymously</span>
+              <span className="block text-xs text-slate-500">
                 Staff will not see your name. You can still track it here.
               </span>
             </span>
@@ -154,41 +154,41 @@ export default function StudentRequests({ user, requests, onSubmit }) {
           >
             Submit
           </button>
-          {success && <span className="text-xs text-emerald-300 font-medium">{success}</span>}
+          {success && <span className="text-xs text-emerald-700 font-medium">{success}</span>}
         </div>
       </form>
 
       {/* TRACKING */}
       <div className="space-y-3">
-        <h2 className="text-lg font-bold text-blue-400">My Submissions</h2>
+        <h2 className="text-lg font-bold text-orange-600">My Submissions</h2>
         {mine.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-500 bg-slate-800/50 border border-slate-700 border-dashed rounded-xl">
+          <div className="p-8 text-center text-sm text-slate-400 bg-white/60 border border-slate-200 border-dashed rounded-xl">
             You haven't submitted anything yet.
           </div>
         ) : (
           mine.map((r) => (
-            <div key={r.id} className="p-4 bg-slate-800 border border-slate-700 rounded-xl space-y-2">
+            <div key={r.id} className="p-4 bg-white border border-slate-200 rounded-xl space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-bold text-white">
+                <span className="text-sm font-bold text-slate-900">
                   {TYPE_LABELS[r.type]} • {r.category}
                 </span>
                 {r.anonymous && (
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-700 text-slate-300 border border-slate-600">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-300">
                     Anonymous
                   </span>
                 )}
               </div>
               <StatusTracker status={r.status} />
-              <p className="text-sm text-slate-300 whitespace-pre-wrap">{r.description}</p>
+              <p className="text-sm text-slate-600 whitespace-pre-wrap">{r.description}</p>
               {r.response && (
-                <div className="p-3 bg-slate-900 border border-emerald-500/30 rounded-lg">
-                  <p className="text-[11px] font-semibold text-emerald-300 mb-1">
+                <div className="p-3 bg-slate-50 border border-emerald-200 rounded-lg">
+                  <p className="text-[11px] font-semibold text-emerald-700 mb-1">
                     Response from {r.respondedBy || 'staff'}
                   </p>
-                  <p className="text-sm text-slate-200 whitespace-pre-wrap">{r.response}</p>
+                  <p className="text-sm text-slate-800 whitespace-pre-wrap">{r.response}</p>
                 </div>
               )}
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-400">
                 Submitted {formatDateTime(r.createdAt)}
                 {r.updatedAt !== r.createdAt && ` • Updated ${formatDateTime(r.updatedAt)}`}
               </p>

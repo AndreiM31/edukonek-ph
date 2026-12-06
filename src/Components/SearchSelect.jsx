@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 
-const inputCls = 'w-full p-2.5 bg-slate-900 border border-slate-700 rounded-lg text-sm';
-const labelCls = 'block text-xs text-slate-400 mb-1';
+const inputCls = 'w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm';
+const labelCls = 'block text-xs text-slate-500 mb-1';
 
 // Search-as-you-type dropdown.
 // options: [{ key, label, sub? }]   selected: an option object or null
@@ -44,12 +44,12 @@ export default function SearchSelect({
           setOpen(true);
           if (selected) onClear();
         }}
-        className={`${inputCls} disabled:opacity-50 ${selected ? 'border-emerald-500/60' : ''}`}
+        className={`${inputCls} disabled:opacity-50 ${selected ? 'border-emerald-400' : ''}`}
       />
       {open && !disabled && (
-        <ul className="absolute z-20 mt-1 w-full max-h-48 overflow-y-auto bg-slate-950 border border-slate-700 rounded-lg shadow-xl text-sm">
+        <ul className="absolute z-20 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-xl text-sm">
           {filtered.length === 0 ? (
-            <li className="px-3 py-2 text-amber-400">{emptyMessage}</li>
+            <li className="px-3 py-2 text-amber-600">{emptyMessage}</li>
           ) : (
             filtered.map((o) => (
               <li
@@ -59,10 +59,10 @@ export default function SearchSelect({
                   onSelect(o);
                   setOpen(false);
                 }}
-                className="px-3 py-2 cursor-pointer hover:bg-slate-800"
+                className="px-3 py-2 cursor-pointer hover:bg-white"
               >
-                <span className="text-slate-100">{o.label}</span>
-                {o.sub && <span className="block text-xs text-slate-500">{o.sub}</span>}
+                <span className="text-slate-800">{o.label}</span>
+                {o.sub && <span className="block text-xs text-slate-400">{o.sub}</span>}
               </li>
             ))
           )}

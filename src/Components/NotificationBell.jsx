@@ -44,7 +44,7 @@ export default function NotificationBell({ posts, user }) {
       <button
         onClick={toggle}
         aria-label="Notifications"
-        className="relative px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-lg leading-none"
+        className="relative px-3 py-2 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-lg leading-none"
       >
         🔔
         {unread > 0 && (
@@ -55,9 +55,9 @@ export default function NotificationBell({ posts, user }) {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-80 max-w-[90vw] z-30 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-800">
-            <p className="text-sm font-bold text-white">Notifications</p>
+        <div className="absolute right-0 mt-2 w-80 max-w-[90vw] z-30 bg-slate-50 border border-slate-200 rounded-xl shadow-2xl overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-100">
+            <p className="text-sm font-bold text-slate-900">Notifications</p>
             {permission === 'default' && (
               <button
                 onClick={handleEnable}
@@ -67,26 +67,26 @@ export default function NotificationBell({ posts, user }) {
               </button>
             )}
             {permission === 'granted' && (
-              <p className="text-[11px] text-emerald-300 mt-1">Device notifications are on.</p>
+              <p className="text-[11px] text-emerald-700 mt-1">Device notifications are on.</p>
             )}
             {permission === 'denied' && (
-              <p className="text-[11px] text-amber-300 mt-1">
+              <p className="text-[11px] text-amber-700 mt-1">
                 Notifications are blocked. Allow them in your browser's site settings.
               </p>
             )}
             {permission === 'unsupported' && (
-              <p className="text-[11px] text-slate-400 mt-1">This browser doesn't support notifications.</p>
+              <p className="text-[11px] text-slate-500 mt-1">This browser doesn't support notifications.</p>
             )}
           </div>
 
           <div className="max-h-72 overflow-y-auto">
             {recent.length === 0 ? (
-              <p className="p-4 text-xs text-slate-500 text-center">No notifications yet.</p>
+              <p className="p-4 text-xs text-slate-400 text-center">No notifications yet.</p>
             ) : (
               recent.map((p) => (
-                <div key={p.id} className="px-4 py-3 border-b border-slate-800 last:border-0">
+                <div key={p.id} className="px-4 py-3 border-b border-slate-100 last:border-0">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-white truncate">{p.title}</p>
+                    <p className="text-sm font-semibold text-slate-900 truncate">{p.title}</p>
                     <span
                       className={`shrink-0 px-1.5 py-0.5 text-[9px] font-bold uppercase border rounded-full ${
                         URGENCY_STYLES[p.urgency] || URGENCY_STYLES.Normal
@@ -95,8 +95,8 @@ export default function NotificationBell({ posts, user }) {
                       {p.urgency}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400 line-clamp-2">{p.body}</p>
-                  <p className="text-[10px] text-slate-500 mt-1">
+                  <p className="text-xs text-slate-500 line-clamp-2">{p.body}</p>
+                  <p className="text-[10px] text-slate-400 mt-1">
                     {p.author} • {formatDateTime(p.createdAt)}
                   </p>
                 </div>

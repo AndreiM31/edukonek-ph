@@ -2,13 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { REQUEST_STATUSES, TYPE_LABELS, formatDateTime } from './store';
 import { StatusTracker } from './StudentRequests';
 
-const inputCls = 'w-full p-2.5 bg-slate-900 border border-slate-700 rounded-lg text-sm';
-const labelCls = 'block text-xs text-slate-400 mb-1';
+const inputCls = 'w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm';
+const labelCls = 'block text-xs text-slate-500 mb-1';
 
 const STATUS_DOT = {
-  Submitted: 'bg-blue-400',
-  'Under Review': 'bg-amber-400',
-  Resolved: 'bg-emerald-400',
+  Submitted: 'bg-orange-400 text-white',
+  'Under Review': 'bg-amber-400 text-white',
+  Resolved: 'bg-emerald-400 text-white',
   Closed: 'bg-slate-500'
 };
 
@@ -62,12 +62,12 @@ export default function AdminInbox({ user, requests, onUpdate }) {
       {/* SUMMARY */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {REQUEST_STATUSES.map((s) => (
-          <div key={s} className="p-3 bg-slate-800 border border-slate-700 rounded-xl">
-            <p className="text-[11px] text-slate-400 flex items-center gap-1.5">
+          <div key={s} className="p-3 bg-white border border-slate-200 rounded-xl">
+            <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
               <span className={`inline-block w-2 h-2 rounded-full ${STATUS_DOT[s]}`} />
               {s}
             </p>
-            <p className="text-xl font-bold text-white">{countFor(s)}</p>
+            <p className="text-xl font-bold text-slate-900">{countFor(s)}</p>
           </div>
         ))}
       </div>
@@ -97,7 +97,7 @@ export default function AdminInbox({ user, requests, onUpdate }) {
         {/* LIST */}
         <div className="lg:col-span-2 space-y-2 max-h-[60vh] overflow-y-auto">
           {list.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-500 bg-slate-800/50 border border-slate-700 border-dashed rounded-xl">
+            <div className="p-8 text-center text-sm text-slate-400 bg-white/60 border border-slate-200 border-dashed rounded-xl">
               No submissions match these filters.
             </div>
           ) : (
@@ -107,19 +107,19 @@ export default function AdminInbox({ user, requests, onUpdate }) {
                 onClick={() => setSelectedId(r.id)}
                 className={`w-full text-left p-3 rounded-xl border transition ${
                   selectedId === r.id
-                    ? 'bg-slate-700 border-blue-400'
-                    : 'bg-slate-800 border-slate-700 hover:bg-slate-700/60'
+                    ? 'bg-slate-100 border-orange-400'
+                    : 'bg-white border-slate-200 hover:bg-slate-100'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold text-white truncate">{r.category}</span>
-                  <span className="flex items-center gap-1.5 text-[11px] text-slate-300 shrink-0">
+                  <span className="text-sm font-bold text-slate-900 truncate">{r.category}</span>
+                  <span className="flex items-center gap-1.5 text-[11px] text-slate-600 shrink-0">
                     <span className={`inline-block w-2 h-2 rounded-full ${STATUS_DOT[r.status]}`} />
                     {r.status}
                   </span>
                 </div>
-                <p className="text-xs text-slate-400 truncate mt-0.5">{r.description}</p>
-                <p className="text-[11px] text-slate-500 mt-1">
+                <p className="text-xs text-slate-500 truncate mt-0.5">{r.description}</p>
+                <p className="text-[11px] text-slate-400 mt-1">
                   {TYPE_LABELS[r.type]} • {r.anonymous ? 'Anonymous' : r.studentName} • {formatDateTime(r.createdAt)}
                 </p>
               </button>
@@ -130,21 +130,21 @@ export default function AdminInbox({ user, requests, onUpdate }) {
         {/* DETAIL */}
         <div className="lg:col-span-3">
           {!selected ? (
-            <div className="p-8 text-center text-sm text-slate-500 bg-slate-800/50 border border-slate-700 border-dashed rounded-xl">
+            <div className="p-8 text-center text-sm text-slate-400 bg-white/60 border border-slate-200 border-dashed rounded-xl">
               Select a submission to view and respond.
             </div>
           ) : (
-            <form onSubmit={handleSave} className="p-5 bg-slate-800 border border-slate-700 rounded-2xl space-y-3">
+            <form onSubmit={handleSave} className="p-5 bg-white border border-slate-200 rounded-2xl space-y-3">
               <div>
-                <h3 className="text-lg font-bold text-white">
+                <h3 className="text-lg font-bold text-slate-900">
                   {TYPE_LABELS[selected.type]} • {selected.category}
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5">
                   From:{' '}
                   {selected.anonymous ? (
-                    <span className="text-amber-300 font-semibold">Anonymous student</span>
+                    <span className="text-amber-700 font-semibold">Anonymous student</span>
                   ) : (
-                    <span className="text-slate-200">
+                    <span className="text-slate-800">
                       {selected.studentName} ({selected.studentId})
                     </span>
                   )}{' '}
@@ -154,12 +154,12 @@ export default function AdminInbox({ user, requests, onUpdate }) {
 
               <StatusTracker status={selected.status} />
 
-              <div className="p-3 bg-slate-900 border border-slate-700 rounded-lg">
-                <p className="text-sm text-slate-200 whitespace-pre-wrap">{selected.description}</p>
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                <p className="text-sm text-slate-800 whitespace-pre-wrap">{selected.description}</p>
               </div>
 
               {(selected.history || []).length > 1 && (
-                <ul className="text-[11px] text-slate-500 space-y-0.5">
+                <ul className="text-[11px] text-slate-400 space-y-0.5">
                   {selected.history.map((h, i) => (
                     <li key={i}>
                       {h.status} — {h.by} • {formatDateTime(h.at)}
@@ -191,11 +191,11 @@ export default function AdminInbox({ user, requests, onUpdate }) {
               <div className="flex items-center gap-3">
                 <button
                   type="submit"
-                  className="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 font-bold rounded-lg text-sm transition"
+                  className="px-5 py-2.5 bg-orange-500 hover:bg-orange-400 font-bold rounded-lg text-sm transition text-white"
                 >
                   Save Update
                 </button>
-                {saved && <span className="text-xs text-emerald-300 font-medium">{saved}</span>}
+                {saved && <span className="text-xs text-emerald-700 font-medium">{saved}</span>}
               </div>
             </form>
           )}

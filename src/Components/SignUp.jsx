@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import SearchSelect from './SearchSelect';
 import { REGIONS, getCities, getSchools, DEGREE_PROGRAMS } from './luzonSchools';
 import { calcAge, todayISO, getRoleOptions } from './helpers';
-import { registerUser } from './users';
+import { registerUser, schoolRequiresApproval } from './users';
+import { isAdmin } from './store';
 
-const inputCls = 'w-full p-2.5 bg-slate-900 border border-slate-700 rounded-lg text-sm';
-const labelCls = 'block text-xs text-slate-400 mb-1';
+const inputCls = 'w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm';
+const labelCls = 'block text-xs text-slate-500 mb-1';
 
 const ELEM_GRADES = ['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6'];
 const JHS_GRADES = ['Grade 7', 'Grade 8', 'Grade 9', 'Grade 10'];
@@ -19,6 +20,7 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
   const [school, setSchool] = useState(null);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -160,7 +162,12 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
     setSubmitting(true);
     try {
       const saved = await registerUser(newUserRecord, formData.password);
-      onSignUpSuccess(saved);
+      if (saved.status === 'pending') {
+        setSubmitted(true); // admin accounts wait for approval before they can log in
+        setSubmitting(false);
+      } else {
+        onSignUpSuccess(saved);
+      }
     } catch (err) {
       setError(
         err.message === 'exists'
@@ -189,17 +196,43 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
       : 'School / University Name';
   const programOptions = DEGREE_PROGRAMS.map((p) => ({ key: p, label: p }));
 
+  const approvalNeeded =
+    !!(school && city && region) &&
+    isAdmin({ category }) &&
+    schoolRequiresApproval(school.label, `${city.label}, ${region.label}`);
+
+  if (submitted) {
+    return (
+      <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50 text-slate-900">
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 w-full max-w-md space-y-3 shadow-2xl text-center">
+          <div className="text-4xl">⏳</div>
+          <h2 className="text-xl font-bold text-slate-900">Request sent for approval</h2>
+          <p className="text-sm text-slate-600">
+            Your admin account at <span className="font-semibold">{school?.label}</span> needs to be approved by an
+            existing admin before you can log in. Please check back later.
+          </p>
+          <button
+            onClick={onSwitchToLogin}
+            className="w-full py-2.5 bg-orange-500 hover:bg-orange-400 text-white font-bold rounded-lg text-sm transition"
+          >
+            Back to Log In
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50">
-      <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 w-full max-w-lg space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
-        <div className="flex justify-between items-center border-b border-slate-700 pb-3">
-          <h2 className="text-xl font-bold text-emerald-400">EduKonek PH Registration</h2>
-          <button onClick={onClose} className="text-slate-400 hover:text-white text-lg">✕</button>
+    <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50 text-slate-900">
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 w-full max-w-lg space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="flex justify-between items-center border-b border-slate-200 pb-3">
+          <h2 className="text-xl font-bold text-emerald-600">EduKonek PH Registration</h2>
+          <button onClick={onClose} className="text-slate-500 hover:text-slate-900 text-lg">✕</button>
         </div>
 
         {/* STEP 1: ACADEMIC LEVEL */}
         <div>
-          <label className="block text-xs font-semibold uppercase text-slate-400 mb-1.5">
+          <label className="block text-xs font-semibold uppercase text-slate-500 mb-1.5">
             Academic Level
           </label>
           <div className="grid grid-cols-3 gap-2">
@@ -211,7 +244,7 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
                 className={`py-2.5 rounded-lg text-sm font-semibold border transition ${
                   academicLevel === level
                     ? 'bg-emerald-500 text-slate-950 border-emerald-400'
-                    : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-700'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                 }`}
               >
                 {level}
@@ -223,7 +256,7 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
         {/* STEP 2: REGION -> CITY -> SCHOOL (all academic levels) */}
         {academicLevel && (
           <div className="space-y-3">
-            <p className="text-xs text-blue-300 bg-blue-500/10 border border-blue-500/30 rounded-lg px-3 py-2">
+            <p className="text-xs text-orange-700 bg-orange-50 border border-orange-200 rounded-lg px-3 py-2">
               📍 Choose the location of the <strong>school you study or work at</strong> — not your home address.
             </p>
 
@@ -282,7 +315,7 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
         {ready && (
           <>
             <div>
-              <label className="block text-xs font-semibold uppercase text-slate-400 mb-1.5">
+              <label className="block text-xs font-semibold uppercase text-slate-500 mb-1.5">
                 Select Your Role
               </label>
               <select
@@ -291,7 +324,7 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
                   setCategory(e.target.value);
                   setError('');
                 }}
-                className="w-full p-2.5 bg-slate-950 border border-blue-500/60 rounded-lg text-sm font-semibold text-blue-300"
+                className="w-full p-2.5 bg-white border border-orange-300 rounded-lg text-sm font-semibold text-orange-700"
               >
                 {roleOptions.map(([value, text]) => (
                   <option key={value} value={value}>{text}</option>
@@ -383,7 +416,7 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
                             name="educationLevel"
                             value={formData.educationLevel}
                             onChange={handleChange}
-                            className="w-full p-2.5 bg-slate-900 border border-emerald-500/50 rounded-lg text-sm font-medium text-emerald-300"
+                            className="w-full p-2.5 bg-slate-50 border border-emerald-300 rounded-lg text-sm font-medium text-emerald-700"
                           >
                             <option value="Junior High School">Junior High School</option>
                             <option value="Senior High School">Senior High School</option>
@@ -534,12 +567,17 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
                 </div>
               </div>
 
-              {error && <p className="text-xs text-amber-400 font-medium">{error}</p>}
+              {approvalNeeded && (
+                <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                  ⚠️ Admin accounts at this school need approval from an existing admin before you can log in.
+                </p>
+              )}
+              {error && <p className="text-xs text-amber-600 font-medium">{error}</p>}
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-600 disabled:text-slate-300 text-slate-950 font-bold rounded-lg text-sm transition mt-2"
+                className="w-full py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-200 disabled:text-slate-600 text-slate-950 font-bold rounded-lg text-sm transition mt-2"
               >
                 {submitting ? 'Creating account...' : 'Create Account'}
               </button>
@@ -547,9 +585,9 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
           </>
         )}
 
-        <p className="text-xs text-center text-slate-400">
+        <p className="text-xs text-center text-slate-500">
           Already registered?{' '}
-          <button onClick={onSwitchToLogin} className="text-blue-400 hover:underline font-semibold">
+          <button onClick={onSwitchToLogin} className="text-orange-600 hover:underline font-semibold">
             Log In
           </button>
         </p>

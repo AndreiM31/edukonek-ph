@@ -1,7 +1,10 @@
 // Account storage (cloud or this-device fallback) + password hashing.
 // Passwords are NEVER stored as plain text: we save a salted, repeated SHA-256 hash.
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { useState, useEffect, useMemo } from 'react';
+import { collection, query, where, onSnapshot, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { db, cloudEnabled } from './firebase';
+import { isAdmin } from './store';
+import { calcAge } from './helpers';
 
 // ---------- small pure-JS SHA-256 (works on http:// too, unlike crypto.subtle) ----------
 export function sha256(str) {
@@ -65,6 +68,26 @@ export function userKey({ academicLevel, category, school, schoolLocation, schoo
     .replace(/\//g, '-');
 }
 
+// ---------- admin approval rules ----------
+// Admin sign-ups (professor, dean, school head, student org) at these schools must be approved
+// by an existing admin. Other schools keep the old open sign-up until you add them here.
+const EARIST_NAME = 'Eulogio "Amang" Rodriguez Institute of Science and Technology (EARIST)';
+const EARIST_LOCATION = 'Manila, NCR (Metro Manila)';
+const APPROVAL_SCHOOLS = [{ school: EARIST_NAME, schoolLocation: EARIST_LOCATION }];
+
+export const schoolRequiresApproval = (school, schoolLocation) =>
+  APPROVAL_SCHOOLS.some((s) => s.school === school && s.schoolLocation === schoolLocation);
+
+const needsApproval = (record) => isAdmin(record) && schoolRequiresApproval(record.school, record.schoolLocation);
+
+// Deans and school heads can approve any admin; professors can approve student org officers only.
+export function canApprove(approver, pending) {
+  if (!approver || !pending || approver.school !== pending.school) return false;
+  if (approver.category === 'College Dean' || approver.category === 'School Head') return true;
+  if (approver.category === 'Teacher') return pending.category === 'Student Organization Officer';
+  return false;
+}
+
 // ---------- this-device fallback ----------
 const LOCAL_KEY = 'edukonek_users_v2';
 const readLocal = () => {
@@ -88,8 +111,10 @@ const stripHash = ({ passwordHash, ...safe }) => safe; // eslint-disable-line no
 // Creates an account. Throws Error('exists') if that ID is already registered.
 export async function registerUser(record, password) {
   const id = userKey(record);
-  if (await fetchUser(id)) throw new Error('exists');
-  const full = { ...record, passwordHash: hashPassword(password, id) };
+  const existing = await fetchUser(id);
+  if (existing && existing.status !== 'rejected') throw new Error('exists'); // declined requests may re-apply
+  const status = needsApproval(record) ? 'pending' : 'approved';
+  const full = { ...record, status, createdAt: new Date().toISOString(), passwordHash: hashPassword(password, id) };
 
   if (cloudEnabled) {
     await setDoc(doc(db, 'users', id), full);
@@ -110,3 +135,89 @@ export async function loginUser(criteria, name, password) {
   if (user.passwordHash !== hashPassword(password, id)) return null;
   return stripHash(user);
 }
+
+// ---------- founding admin account (EARIST Manila) ----------
+// Log in with: Tertiary > College Dean > NCR (Metro Manila) > Manila > EARIST
+//   Name: EARIST Admin   ID: ADMIN-0001   Password: EduKonek@2026   (change this later!)
+export async function ensureSeedAccounts() {
+  const record = {
+    category: 'College Dean',
+    academicLevel: 'Tertiary',
+    name: 'EARIST Admin',
+    birthday: '1990-01-01',
+    age: calcAge('1990-01-01'),
+    schoolId: 'ADMIN-0001',
+    email: 'admin@earist.edu.ph',
+    school: EARIST_NAME,
+    schoolLocation: EARIST_LOCATION,
+    role: 'College Dean',
+    phone: '09170000000',
+    collegeDept: 'Office of the Dean'
+  };
+  const id = userKey(record);
+  if (await fetchUser(id)) return;
+  const full = {
+    ...record,
+    status: 'approved',
+    decidedBy: 'System (founding account)',
+    createdAt: new Date().toISOString(),
+    passwordHash: hashPassword('EduKonek@2026', id)
+  };
+  if (cloudEnabled) {
+    await setDoc(doc(db, 'users', id), full);
+  } else {
+    const all = readLocal();
+    all[id] = full;
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(all));
+  }
+}
+
+// ---------- pending admin requests (for approvers) ----------
+// Returns [pendingUsers, decide(user, 'approved' | 'rejected', decidedByText)]
+function useCloudPending(user) {
+  const [list, setList] = useState([]);
+  useEffect(() => {
+    const q = query(
+      collection(db, 'users'),
+      where('school', '==', user.school),
+      where('schoolLocation', '==', user.schoolLocation),
+      where('status', '==', 'pending')
+    );
+    return onSnapshot(
+      q,
+      (snap) => setList(snap.docs.map((d) => ({ ...stripHash(d.data()), _id: d.id }))),
+      (err) => console.error(err)
+    );
+  }, [user.school, user.schoolLocation]);
+  const decide = useMemo(
+    () => (u, status, by) => updateDoc(doc(db, 'users', u._id), { status, decidedBy: by, decidedAt: new Date().toISOString() }),
+    []
+  );
+  return [list, decide];
+}
+
+function useLocalPending(user) {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const on = (e) => e.key === LOCAL_KEY && setTick((t) => t + 1);
+    window.addEventListener('storage', on);
+    return () => window.removeEventListener('storage', on);
+  }, []);
+  const list = useMemo(
+    () =>
+      Object.entries(readLocal())
+        .filter(([, u]) => u.status === 'pending' && u.school === user.school && u.schoolLocation === user.schoolLocation)
+        .map(([id, u]) => ({ ...stripHash(u), _id: id })),
+    [tick, user.school, user.schoolLocation] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const decide = async (u, status, by) => {
+    const all = readLocal();
+    if (!all[u._id]) return;
+    all[u._id] = { ...all[u._id], status, decidedBy: by, decidedAt: new Date().toISOString() };
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(all));
+    setTick((t) => t + 1);
+  };
+  return [list, decide];
+}
+
+export const usePendingUsers = cloudEnabled ? useCloudPending : useLocalPending;
