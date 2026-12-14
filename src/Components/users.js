@@ -1,12 +1,10 @@
-// Account storage (cloud or this-device fallback) + password hashing.
-// Passwords are NEVER stored as plain text: we save a salted, repeated SHA-256 hash.
 import { useState, useEffect, useMemo } from 'react';
 import { collection, query, where, onSnapshot, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { db, cloudEnabled } from './firebase';
-import { isAdmin } from './store';
+import { isDeptPresident } from './store';
 import { calcAge } from './helpers';
+import { schoolExists } from './luzonSchools';
 
-// ---------- small pure-JS SHA-256 (works on http:// too, unlike crypto.subtle) ----------
 export function sha256(str) {
   const bytes = new TextEncoder().encode(str);
   const K = [];
@@ -61,34 +59,77 @@ export function hashPassword(password, salt) {
   return out;
 }
 
-// One account per (level, role, school, location, ID). This is also the Firestore document id.
-export function userKey({ academicLevel, category, school, schoolLocation, schoolId }) {
-  return [academicLevel, category, school, schoolLocation, String(schoolId).trim().toLowerCase()]
+// Enforces separate ID prefixes for College Dean and Department President
+export function validateRoleId(category, rawId) {
+  const id = String(rawId || '').trim().toUpperCase();
+  if (!id) return 'Please enter your ID.';
+  if (category === 'College Dean' && !id.startsWith('DEAN-')) {
+    return 'College Dean ID must start with "DEAN-" (e.g., DEAN-CEN-001) to distinguish it from student/department IDs.';
+  }
+  if (category === 'Department President' && !id.startsWith('DEPT-')) {
+    return 'Department President ID must start with "DEPT-" (e.g., DEPT-BSCPE-001) to distinguish it from student/dean IDs.';
+  }
+  if ((category === 'Student' || category === 'Student Organization') && (id.startsWith('DEAN-') || id.startsWith('DEPT-'))) {
+    return 'Student / Organization IDs cannot use "DEAN-" or "DEPT-" prefixes.';
+  }
+  return '';
+}
+
+export function userKey({ academicLevel, category, school, schoolLocation, schoolId, collegeDept = '', program = '' }) {
+  return [
+    academicLevel,
+    category,
+    school,
+    schoolLocation,
+    collegeDept,
+    program,
+    String(schoolId).trim().toLowerCase()
+  ]
     .join('__')
     .replace(/\//g, '-');
 }
 
-// ---------- admin approval rules ----------
-// Admin sign-ups (professor, dean, school head, student org) at these schools must be approved
-// by an existing admin. Other schools keep the old open sign-up until you add them here.
-const EARIST_NAME = 'Eulogio "Amang" Rodriguez Institute of Science and Technology (EARIST)';
-const EARIST_LOCATION = 'Manila, NCR (Metro Manila)';
-const APPROVAL_SCHOOLS = [{ school: EARIST_NAME, schoolLocation: EARIST_LOCATION }];
+export const schoolRequiresApproval = () => true;
+const needsApproval = (record) => isDeptPresident(record);
 
-export const schoolRequiresApproval = (school, schoolLocation) =>
-  APPROVAL_SCHOOLS.some((s) => s.school === school && s.schoolLocation === schoolLocation);
+const FOUNDING_ID = 'dean-0001';
+const FOUNDING_PASSWORD = 'EduKonek@2026';
 
-const needsApproval = (record) => isAdmin(record) && schoolRequiresApproval(record.school, record.schoolLocation);
+function isFoundingKey(c) {
+  return (
+    c.category === 'College Dean' &&
+    String(c.schoolId).trim().toLowerCase() === FOUNDING_ID &&
+    schoolExists(c.academicLevel, c.school, c.schoolLocation)
+  );
+}
 
-// Deans and school heads can approve any admin; professors can approve student org officers only.
+function foundingRecord(c) {
+  return {
+    category: 'College Dean',
+    academicLevel: c.academicLevel,
+    name: 'College Dean Admin',
+    birthday: '1985-01-01',
+    age: calcAge('1985-01-01'),
+    schoolId: 'DEAN-0001',
+    email: 'dean@edukonek.ph',
+    school: c.school,
+    schoolLocation: c.schoolLocation,
+    collegeDept: c.collegeDept || 'College of Engineering (CEN)',
+    role: 'College Dean',
+    phone: '09170000000',
+    status: 'approved',
+    decidedBy: 'System (founding account)'
+  };
+}
+
 export function canApprove(approver, pending) {
   if (!approver || !pending || approver.school !== pending.school) return false;
-  if (approver.category === 'College Dean' || approver.category === 'School Head') return true;
-  if (approver.category === 'Teacher') return pending.category === 'Student Organization Officer';
+  if (approver.category === 'College Dean') {
+    return !pending.collegeDept || pending.collegeDept === approver.collegeDept;
+  }
   return false;
 }
 
-// ---------- this-device fallback ----------
 const LOCAL_KEY = 'edukonek_users_v2';
 const readLocal = () => {
   try {
@@ -108,13 +149,23 @@ async function fetchUser(id) {
 
 const stripHash = ({ passwordHash, ...safe }) => safe; // eslint-disable-line no-unused-vars
 
-// Creates an account. Throws Error('exists') if that ID is already registered.
 export async function registerUser(record, password) {
+  const idError = validateRoleId(record.category, record.schoolId);
+  if (idError) throw new Error(idError);
+  if (isFoundingKey(record)) throw new Error('exists');
+
   const id = userKey(record);
   const existing = await fetchUser(id);
-  if (existing && existing.status !== 'rejected') throw new Error('exists'); // declined requests may re-apply
+  if (existing && existing.status !== 'rejected') throw new Error('exists');
+
   const status = needsApproval(record) ? 'pending' : 'approved';
-  const full = { ...record, status, createdAt: new Date().toISOString(), passwordHash: hashPassword(password, id) };
+  const full = {
+    ...record,
+    schoolId: record.schoolId.trim().toUpperCase(),
+    status,
+    createdAt: new Date().toISOString(),
+    passwordHash: hashPassword(password, id)
+  };
 
   if (cloudEnabled) {
     await setDoc(doc(db, 'users', id), full);
@@ -126,8 +177,11 @@ export async function registerUser(record, password) {
   return stripHash(full);
 }
 
-// Returns the user (without the hash) if everything matches, otherwise null.
 export async function loginUser(criteria, name, password) {
+  if (isFoundingKey(criteria)) {
+    if (name.trim().toLowerCase() !== 'college dean admin' || password !== FOUNDING_PASSWORD) return null;
+    return foundingRecord(criteria);
+  }
   const id = userKey(criteria);
   const user = await fetchUser(id);
   if (!user) return null;
@@ -136,44 +190,6 @@ export async function loginUser(criteria, name, password) {
   return stripHash(user);
 }
 
-// ---------- founding admin account (EARIST Manila) ----------
-// Log in with: Tertiary > College Dean > NCR (Metro Manila) > Manila > EARIST
-//   Name: EARIST Admin   ID: ADMIN-0001   Password: EduKonek@2026   (change this later!)
-export async function ensureSeedAccounts() {
-  const record = {
-    category: 'College Dean',
-    academicLevel: 'Tertiary',
-    name: 'EARIST Admin',
-    birthday: '1990-01-01',
-    age: calcAge('1990-01-01'),
-    schoolId: 'ADMIN-0001',
-    email: 'admin@earist.edu.ph',
-    school: EARIST_NAME,
-    schoolLocation: EARIST_LOCATION,
-    role: 'College Dean',
-    phone: '09170000000',
-    collegeDept: 'Office of the Dean'
-  };
-  const id = userKey(record);
-  if (await fetchUser(id)) return;
-  const full = {
-    ...record,
-    status: 'approved',
-    decidedBy: 'System (founding account)',
-    createdAt: new Date().toISOString(),
-    passwordHash: hashPassword('EduKonek@2026', id)
-  };
-  if (cloudEnabled) {
-    await setDoc(doc(db, 'users', id), full);
-  } else {
-    const all = readLocal();
-    all[id] = full;
-    localStorage.setItem(LOCAL_KEY, JSON.stringify(all));
-  }
-}
-
-// ---------- pending admin requests (for approvers) ----------
-// Returns [pendingUsers, decide(user, 'approved' | 'rejected', decidedByText)]
 function useCloudPending(user) {
   const [list, setList] = useState([]);
   useEffect(() => {

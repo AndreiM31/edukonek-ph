@@ -1,6 +1,9 @@
 /* src/index.css */
 @import "tailwindcss";
 
+/* Night mode: add the "dark" class to a parent to switch the dark: styles on */
+@custom-variant dark (&:where(.dark, .dark *));
+
 html,
 body,
 #root {
@@ -9,6 +12,6 @@ body,
   margin: 0;
   padding: 0;
   overflow-x: hidden;
-  background-color: #f97316; /* orange backdrop behind the app "phone" */
-  color: #0f172a;
+  background-color: #020617; /* slate-950 */
+  color: #f8fafc;
 }

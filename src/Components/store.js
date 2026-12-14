@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo } from 'react';
 import { collection, query, where, onSnapshot, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db, cloudEnabled } from './firebase';
 
-// Collection names (Firestore) / localStorage keys are 'edukonek_' + name in local mode
 export const POSTS = 'posts';
 export const REQUESTS = 'requests';
 
@@ -23,24 +22,84 @@ export const REQUEST_TYPES = {
 };
 export const TYPE_LABELS = { Request: 'Request', Report: 'Safety / Conduct Report' };
 
-// ---------- who can do what ----------
-const ADMIN_CATEGORIES = ['Teacher', 'College Dean', 'School Head', 'Student Organization Officer'];
-// Student org officers can publish, but do NOT see the private requests/reports inbox.
-const INBOX_CATEGORIES = ['Teacher', 'College Dean', 'School Head'];
+// ---------- role & permission helpers ----------
+export const isDean = (user) => user?.category === 'College Dean';
+export const isDeptPresident = (user) => user?.category === 'Department President';
+export const isOrgOfficerWithPosition = (user) =>
+  user?.category === 'Student Organization' &&
+  Boolean(user?.orgPosition) &&
+  user.orgPosition !== 'Member';
 
-export const isAdmin = (user) => ADMIN_CATEGORIES.includes(user?.category);
-export const canUseInbox = (user) => INBOX_CATEGORIES.includes(user?.category);
+// Users who can publish posts
+export const canPublish = (user) =>
+  isDean(user) || isDeptPresident(user) || isOrgOfficerWithPosition(user);
 
-// Student org officers can only post to Organizations and Events & Reminders
+// Admin roles (College Dean and Department President)
+export const isAdmin = (user) => isDean(user) || isDeptPresident(user);
+
+// Private requests/reports inbox for College Deans and Department Presidents
+export const canUseInbox = (user) => isDean(user) || isDeptPresident(user);
+
 export function allowedSections(user) {
-  if (user?.category === 'Student Organization Officer') {
-    return SECTIONS.filter((s) => s.id === 'orgs' || s.id === 'events');
+  if (user?.category === 'Student Organization') {
+    if (!isOrgOfficerWithPosition(user)) return [];
+    return SECTIONS.filter((s) => s.id === 'news' || s.id === 'events');
   }
   return SECTIONS;
 }
 
 export const sameSchool = (a, b) =>
   !!a && !!b && a.school === b.school && a.schoolLocation === b.schoolLocation;
+
+// Visibility check for posts:
+// - College Dean post: visible only to users in the same college (collegeDept)
+// - Department President post: visible only to users in the same college & program
+// - Other posts (e.g., org news/events): visible to same school (and same college if tagged)
+export function canViewPost(post, user) {
+  if (!post || !user || !sameSchool(post, user)) return false;
+
+  if (post.scope === 'college' || post.authorCategory === 'College Dean') {
+    return Boolean(post.collegeDept) && user.collegeDept === post.collegeDept;
+  }
+
+  if (post.scope === 'department' || post.authorCategory === 'Department President') {
+    return (
+      Boolean(post.collegeDept) &&
+      Boolean(post.program) &&
+      user.collegeDept === post.collegeDept &&
+      user.program === post.program
+    );
+  }
+
+  if (post.collegeDept && user.collegeDept && post.collegeDept !== user.collegeDept) {
+    return false;
+  }
+
+  return true;
+}
+
+// Deletion hierarchy:
+// - College Dean: can delete own posts, Department President posts, and Student posts in their college
+// - Department President: can delete own posts and Student posts only (not Dean or other Dept Presidents)
+// - Others: own posts only
+export function canDeletePost(post, user) {
+  if (!post || !user || !sameSchool(post, user)) return false;
+
+  const isOwnPost = post.authorId === user.schoolId && post.authorCategory === user.category;
+  if (isOwnPost) return true;
+
+  if (isDean(user)) {
+    const sameCol = !post.collegeDept || post.collegeDept === user.collegeDept;
+    return sameCol && (post.authorCategory === 'Department President' || post.authorCategory === 'Student');
+  }
+
+  if (isDeptPresident(user)) {
+    const sameDept = post.collegeDept === user.collegeDept && post.program === user.program;
+    return sameDept && post.authorCategory === 'Student';
+  }
+
+  return false;
+}
 
 // ---------- date helpers ----------
 export function formatDateTime(iso) {
@@ -58,10 +117,6 @@ export function formatDate(isoDate) {
 }
 
 // ---------- shared lists (posts, requests) ----------
-// Both hooks return [list, { add, update, remove }, ready, error]
-// and only include items that belong to the user's own school.
-
-// (A) Cloud mode: Firestore, live-synced across every device.
 function useCloudList(name, user) {
   const [list, setList] = useState([]);
   const [ready, setReady] = useState(false);
@@ -102,7 +157,6 @@ function useCloudList(name, user) {
   return [list, actions, ready, error];
 }
 
-// (B) Local mode: this browser only (used when Firebase isn't set up yet).
 function readList(key) {
   try {
     const parsed = JSON.parse(localStorage.getItem(key) || '[]');
@@ -148,6 +202,5 @@ function useLocalList(name, user) {
   return [list, actions, true, ''];
 }
 
-// Chosen once when the app loads, so hook order never changes.
 export const useSharedList = cloudEnabled ? useCloudList : useLocalList;
 export { cloudEnabled };

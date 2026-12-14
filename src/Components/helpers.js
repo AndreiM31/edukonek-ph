@@ -25,20 +25,12 @@ export function todayISO() {
   return `${t.getFullYear()}-${mm}-${dd}`;
 }
 
-// Roles offered at sign-up and log-in. [stored category value, label shown]
-export function getRoleOptions(level) {
-  if (level === 'Tertiary') {
-    return [
-      ['Student', 'Student'],
-      ['Teacher', 'Professor'],
-      ['College Dean', 'College Dean'],
-      ['Student Organization Officer', 'Student Organization']
-    ];
-  }
+// Strictly the 4 allowed user roles: [stored category value, label shown]
+export function getRoleOptions() {
   return [
     ['Student', 'Student'],
-    ['Teacher', 'Teacher'],
-    ['School Head', 'School Head'],
-    ['Student Organization Officer', 'Student Organization']
+    ['College Dean', 'College Dean'],
+    ['Department President', 'Department President'],
+    ['Student Organization', 'Student Organization']
   ];
 }

@@ -1,12 +1,21 @@
 import React, { useState } from 'react';
 import SearchSelect from './SearchSelect';
-import { REGIONS, getCities, getSchools, DEGREE_PROGRAMS } from './luzonSchools';
+import {
+  REGIONS,
+  getCities,
+  getSchools,
+  COLLEGES,
+  PROGRAMS_BY_COLLEGE,
+  SCHOOL_ORGS,
+  ORG_POSITIONS
+} from './luzonSchools';
 import { calcAge, todayISO, getRoleOptions } from './helpers';
 import { registerUser, schoolRequiresApproval } from './users';
-import { isAdmin } from './store';
+import { isDeptPresident } from './store';
 
-const inputCls = 'w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm';
-const labelCls = 'block text-xs text-slate-500 mb-1';
+const inputCls =
+  'w-full p-2.5 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg text-sm';
+const labelCls = 'block text-xs text-slate-500 dark:text-slate-400 mb-1';
 
 const ELEM_GRADES = ['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6'];
 const JHS_GRADES = ['Grade 7', 'Grade 8', 'Grade 9', 'Grade 10'];
@@ -32,20 +41,20 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
     gradeLevel: 'Grade 1',
     shsTrack: 'Academic Track',
     shsStrand: 'STEM (Science, Technology, Engineering, and Mathematics)',
-    program: '',
+    collegeDept: COLLEGES[0],
+    program: PROGRAMS_BY_COLLEGE[COLLEGES[0]][0],
     yearLevel: '1st Year',
-    collegeDept: 'College of Engineering',
-    orgName: '',
-    orgPosition: 'President',
+    orgName: SCHOOL_ORGS[0],
+    orgPosition: 'Member',
     orgEmail: '',
     password: ''
   });
 
   const isTertiary = academicLevel === 'Tertiary';
-  const ready = academicLevel && school;
+  const ready = Boolean(academicLevel && school);
   const showPhone = category !== 'Student' || isTertiary;
-
-  const roleOptions = getRoleOptions(academicLevel);
+  const roleOptions = getRoleOptions();
+  const availablePrograms = PROGRAMS_BY_COLLEGE[formData.collegeDept] || [];
 
   const handleLevelChange = (level) => {
     setAcademicLevel(level);
@@ -56,11 +65,10 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
     setError('');
     setFormData((f) => ({
       ...f,
-      program: '',
-      yearLevel: '1st Year',
       educationLevel:
         level === 'Primary' ? 'Elementary' : level === 'Secondary' ? 'Junior High School' : 'College',
-      gradeLevel: level === 'Primary' ? 'Grade 1' : 'Grade 7'
+      gradeLevel: level === 'Primary' ? 'Grade 1' : 'Grade 7',
+      yearLevel: '1st Year'
     }));
   };
 
@@ -71,6 +79,15 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
         ...formData,
         educationLevel: value,
         gradeLevel: value === 'Senior High School' ? 'Grade 11' : 'Grade 7'
+      });
+      return;
+    }
+    if (name === 'collegeDept') {
+      const nextPrograms = PROGRAMS_BY_COLLEGE[value] || [];
+      setFormData({
+        ...formData,
+        collegeDept: value,
+        program: nextPrograms[0] || ''
       });
       return;
     }
@@ -86,8 +103,9 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
       setError('Please choose your region, city, and school from the lists.');
       return;
     }
-    if (isTertiary && category === 'Student' && !formData.program) {
-      setError('Please choose your degree program from the list.');
+
+    if ((category === 'Student' || category === 'Student Organization') && isTertiary && !formData.program) {
+      setError('Please choose your program from the list.');
       return;
     }
 
@@ -97,9 +115,8 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
       return;
     }
 
-    // Student-specific details
     let studentDetails = {};
-    if (category === 'Student') {
+    if (category === 'Student' || category === 'Student Organization') {
       if (academicLevel === 'Primary') {
         studentDetails = {
           educationLevel: 'Elementary',
@@ -125,34 +142,37 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
       } else {
         studentDetails = {
           educationLevel: 'College',
+          collegeDept: formData.collegeDept,
           program: formData.program,
           yearLevel: formData.yearLevel
         };
       }
     }
 
+    const resolvedRole =
+      category === 'Student Organization'
+        ? `${formData.orgPosition} - ${formData.orgName}`
+        : category;
+
     const newUserRecord = {
       category,
       academicLevel,
       name: formData.name.trim(),
       birthday: formData.birthday,
-      age, // calculated from the birthday at sign-up
-      schoolId: formData.schoolId.trim(),
+      age,
+      schoolId: formData.schoolId.trim().toUpperCase(),
       email: formData.email.trim(),
       school: school.label,
       schoolLocation: `${city.label}, ${region.label}`,
-      role:
-        category === 'Student Organization Officer'
-          ? `${formData.orgPosition} (${formData.orgName})`
-          : category === 'Teacher'
-          ? isTertiary
-            ? 'Professor'
-            : 'Teacher'
-          : category,
-      ...(showPhone && { phone: formData.phone }),
-      ...(category === 'Student' && studentDetails),
+      role: resolvedRole,
       ...(category === 'College Dean' && { collegeDept: formData.collegeDept }),
-      ...(category === 'Student Organization Officer' && {
+      ...(category === 'Department President' && {
+        collegeDept: formData.collegeDept,
+        program: formData.program
+      }),
+      ...(showPhone && { phone: formData.phone }),
+      ...((category === 'Student' || category === 'Student Organization') && studentDetails),
+      ...(category === 'Student Organization' && {
         orgName: formData.orgName,
         orgPosition: formData.orgPosition,
         orgEmail: formData.orgEmail
@@ -163,7 +183,7 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
     try {
       const saved = await registerUser(newUserRecord, formData.password);
       if (saved.status === 'pending') {
-        setSubmitted(true); // admin accounts wait for approval before they can log in
+        setSubmitted(true);
         setSubmitting(false);
       } else {
         onSignUpSuccess(saved);
@@ -171,8 +191,8 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
     } catch (err) {
       setError(
         err.message === 'exists'
-          ? 'An account with this ID already exists for this school and role. Try logging in instead.'
-          : 'Could not create the account. Check your internet connection and try again.'
+          ? 'An account with this ID already exists for this role, college, and program. Try logging in instead.'
+          : err.message || 'Could not create the account. Check your internet connection and try again.'
       );
       setSubmitting(false);
     }
@@ -194,22 +214,21 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
       : academicLevel === 'Secondary'
       ? 'High School'
       : 'School / University Name';
-  const programOptions = DEGREE_PROGRAMS.map((p) => ({ key: p, label: p }));
 
   const approvalNeeded =
-    !!(school && city && region) &&
-    isAdmin({ category }) &&
+    Boolean(school && city && region) &&
+    isDeptPresident({ category }) &&
     schoolRequiresApproval(school.label, `${city.label}, ${region.label}`);
 
   if (submitted) {
     return (
-      <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50 text-slate-900">
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 w-full max-w-md space-y-3 shadow-2xl text-center">
+      <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50 text-slate-900 dark:text-slate-100">
+        <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-6 w-full max-w-md space-y-3 shadow-2xl text-center">
           <div className="text-4xl">⏳</div>
-          <h2 className="text-xl font-bold text-slate-900">Request sent for approval</h2>
-          <p className="text-sm text-slate-600">
-            Your admin account at <span className="font-semibold">{school?.label}</span> needs to be approved by an
-            existing admin before you can log in. Please check back later.
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white">Request sent for approval</h2>
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Your Department President account at <span className="font-semibold">{school?.label}</span> needs approval from a
+            College Dean before you can log in. Please check back later.
           </p>
           <button
             onClick={onSwitchToLogin}
@@ -223,16 +242,21 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50 text-slate-900">
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 w-full max-w-lg space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
-        <div className="flex justify-between items-center border-b border-slate-200 pb-3">
-          <h2 className="text-xl font-bold text-emerald-600">EduKonek PH Registration</h2>
-          <button onClick={onClose} className="text-slate-500 hover:text-slate-900 text-lg">✕</button>
+    <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50 text-slate-900 dark:text-slate-100">
+      <div className="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-2xl p-6 w-full max-w-lg space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-700 pb-3">
+          <h2 className="text-xl font-bold text-emerald-600 dark:text-emerald-400">EduKonek PH Registration</h2>
+          <button
+            onClick={onClose}
+            className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white text-lg"
+          >
+            ✕
+          </button>
         </div>
 
         {/* STEP 1: ACADEMIC LEVEL */}
         <div>
-          <label className="block text-xs font-semibold uppercase text-slate-500 mb-1.5">
+          <label className="block text-xs font-semibold uppercase text-slate-500 dark:text-slate-400 mb-1.5">
             Academic Level
           </label>
           <div className="grid grid-cols-3 gap-2">
@@ -244,7 +268,7 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
                 className={`py-2.5 rounded-lg text-sm font-semibold border transition ${
                   academicLevel === level
                     ? 'bg-emerald-500 text-slate-950 border-emerald-400'
-                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
                 }`}
               >
                 {level}
@@ -253,10 +277,10 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
           </div>
         </div>
 
-        {/* STEP 2: REGION -> CITY -> SCHOOL (all academic levels) */}
+        {/* STEP 2: REGION -> CITY -> SCHOOL */}
         {academicLevel && (
           <div className="space-y-3">
-            <p className="text-xs text-orange-700 bg-orange-50 border border-orange-200 rounded-lg px-3 py-2">
+            <p className="text-xs text-orange-700 dark:text-orange-300 bg-orange-50 dark:bg-orange-500/10 border border-orange-200 dark:border-orange-500/30 rounded-lg px-3 py-2">
               📍 Choose the location of the <strong>school you study or work at</strong> — not your home address.
             </p>
 
@@ -315,7 +339,7 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
         {ready && (
           <>
             <div>
-              <label className="block text-xs font-semibold uppercase text-slate-500 mb-1.5">
+              <label className="block text-xs font-semibold uppercase text-slate-500 dark:text-slate-400 mb-1.5">
                 Select Your Role
               </label>
               <select
@@ -324,7 +348,7 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
                   setCategory(e.target.value);
                   setError('');
                 }}
-                className="w-full p-2.5 bg-white border border-orange-300 rounded-lg text-sm font-semibold text-orange-700"
+                className="w-full p-2.5 bg-white dark:bg-slate-900 border border-orange-300 dark:border-orange-500/50 rounded-lg text-sm font-semibold text-orange-700 dark:text-orange-300"
               >
                 {roleOptions.map(([value, text]) => (
                   <option key={value} value={value}>{text}</option>
@@ -333,6 +357,87 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-3">
+              {/* COLLEGE DEAN SELECTION */}
+              {category === 'College Dean' && (
+                <div>
+                  <label className={labelCls}>College</label>
+                  <select
+                    name="collegeDept"
+                    value={formData.collegeDept}
+                    onChange={handleChange}
+                    className={inputCls}
+                  >
+                    {COLLEGES.map((col) => (
+                      <option key={col} value={col}>{col}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* DEPARTMENT PRESIDENT SELECTION */}
+              {category === 'Department President' && (
+                <div className="space-y-3">
+                  <div>
+                    <label className={labelCls}>College</label>
+                    <select
+                      name="collegeDept"
+                      value={formData.collegeDept}
+                      onChange={handleChange}
+                      className={inputCls}
+                    >
+                      {COLLEGES.map((col) => (
+                        <option key={col} value={col}>{col}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Program / Department</label>
+                    <select
+                      name="program"
+                      value={formData.program}
+                      onChange={handleChange}
+                      className={inputCls}
+                    >
+                      {availablePrograms.map((prog) => (
+                        <option key={prog} value={prog}>{prog}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              {/* STUDENT ORGANIZATION SELECTION */}
+              {category === 'Student Organization' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl">
+                  <div>
+                    <label className={labelCls}>School Organization</label>
+                    <select
+                      name="orgName"
+                      value={formData.orgName}
+                      onChange={handleChange}
+                      className={inputCls}
+                    >
+                      {SCHOOL_ORGS.map((org) => (
+                        <option key={org} value={org}>{org}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Position / Role in Organization</label>
+                    <select
+                      name="orgPosition"
+                      value={formData.orgPosition}
+                      onChange={handleChange}
+                      className={inputCls}
+                    >
+                      {ORG_POSITIONS.map((pos) => (
+                        <option key={pos} value={pos}>{pos}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className={labelCls}>Full Name</label>
@@ -348,15 +453,23 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
                 </div>
                 <div>
                   <label className={labelCls}>
-                    {category === 'Student' || category === 'Student Organization Officer'
-                      ? 'LRN / Student ID'
-                      : 'School / Faculty ID'}
+                    {category === 'College Dean'
+                      ? 'Dean ID (must start with DEAN-)'
+                      : category === 'Department President'
+                      ? 'Dept President ID (must start with DEPT-)'
+                      : 'LRN / Student ID'}
                   </label>
                   <input
                     type="text"
                     name="schoolId"
                     required
-                    placeholder="2026-00023M"
+                    placeholder={
+                      category === 'College Dean'
+                        ? 'DEAN-CEN-001'
+                        : category === 'Department President'
+                        ? 'DEPT-BSCPE-001'
+                        : '2026-00023M'
+                    }
                     value={formData.schoolId}
                     onChange={handleChange}
                     className={`${inputCls} font-mono`}
@@ -393,8 +506,8 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
                 )}
               </div>
 
-              {/* ---------- STUDENT FIELDS ---------- */}
-              {category === 'Student' && (
+              {/* STUDENT & STUDENT ORGANIZATION ACADEMIC FIELDS */}
+              {(category === 'Student' || category === 'Student Organization') && (
                 <>
                   {academicLevel === 'Primary' && (
                     <div>
@@ -416,7 +529,7 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
                             name="educationLevel"
                             value={formData.educationLevel}
                             onChange={handleChange}
-                            className="w-full p-2.5 bg-slate-50 border border-emerald-300 rounded-lg text-sm font-medium text-emerald-700"
+                            className="w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-emerald-300 dark:border-emerald-500/40 rounded-lg text-sm font-medium text-emerald-700 dark:text-emerald-300"
                           >
                             <option value="Junior High School">Junior High School</option>
                             <option value="Senior High School">Senior High School</option>
@@ -459,87 +572,64 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
                   )}
 
                   {isTertiary && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <SearchSelect
-                        label="Degree Program"
-                        placeholder="Search your program"
-                        options={programOptions}
-                        selected={formData.program ? { key: formData.program, label: formData.program } : null}
-                        onSelect={(o) => setFormData((f) => ({ ...f, program: o.label }))}
-                        onClear={() => setFormData((f) => ({ ...f, program: '' }))}
-                        emptyMessage="Program not found"
-                      />
+                    <div className="space-y-3">
                       <div>
-                        <label className={labelCls}>Year Level</label>
-                        <select name="yearLevel" value={formData.yearLevel} onChange={handleChange} className={inputCls}>
-                          <option value="1st Year">1st Year</option>
-                          <option value="2nd Year">2nd Year</option>
-                          <option value="3rd Year">3rd Year</option>
-                          <option value="4th Year">4th Year</option>
+                        <label className={labelCls}>College</label>
+                        <select
+                          name="collegeDept"
+                          value={formData.collegeDept}
+                          onChange={handleChange}
+                          className={inputCls}
+                        >
+                          {COLLEGES.map((col) => (
+                            <option key={col} value={col}>{col}</option>
+                          ))}
                         </select>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className={labelCls}>Program / Department</label>
+                          <select
+                            name="program"
+                            value={formData.program}
+                            onChange={handleChange}
+                            className={inputCls}
+                          >
+                            {availablePrograms.map((prog) => (
+                              <option key={prog} value={prog}>{prog}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className={labelCls}>Year Level</label>
+                          <select name="yearLevel" value={formData.yearLevel} onChange={handleChange} className={inputCls}>
+                            <option value="1st Year">1st Year</option>
+                            <option value="2nd Year">2nd Year</option>
+                            <option value="3rd Year">3rd Year</option>
+                            <option value="4th Year">4th Year</option>
+                          </select>
+                        </div>
                       </div>
                     </div>
                   )}
                 </>
               )}
 
-              {/* ---------- COLLEGE DEAN ---------- */}
-              {category === 'College Dean' && (
+              {category === 'Student Organization' && (
                 <div>
-                  <label className={labelCls}>College / Department</label>
+                  <label className={labelCls}>Organization Official Email</label>
                   <input
-                    type="text"
-                    name="collegeDept"
+                    type="email"
+                    name="orgEmail"
                     required
-                    placeholder="College of Engineering"
-                    value={formData.collegeDept}
+                    placeholder="isg.org@school.edu.ph"
+                    value={formData.orgEmail}
                     onChange={handleChange}
                     className={inputCls}
                   />
                 </div>
               )}
 
-              {/* ---------- STUDENT ORGANIZATION ---------- */}
-              {category === 'Student Organization Officer' && (
-                <>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className={labelCls}>Organization Name</label>
-                      <input
-                        type="text"
-                        name="orgName"
-                        required
-                        placeholder="ICpEP Student Edition"
-                        value={formData.orgName}
-                        onChange={handleChange}
-                        className={inputCls}
-                      />
-                    </div>
-                    <div>
-                      <label className={labelCls}>Position</label>
-                      <select name="orgPosition" value={formData.orgPosition} onChange={handleChange} className={inputCls}>
-                        <option value="President">President</option>
-                        <option value="Vice President">Vice President</option>
-                        <option value="Secretary">Secretary</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div>
-                    <label className={labelCls}>Organization Official Email</label>
-                    <input
-                      type="email"
-                      name="orgEmail"
-                      required
-                      placeholder="icpep.org@school.edu.ph"
-                      value={formData.orgEmail}
-                      onChange={handleChange}
-                      className={inputCls}
-                    />
-                  </div>
-                </>
-              )}
-
-              {/* ---------- EMAIL + PASSWORD (ALL ROLES) ---------- */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className={labelCls}>Email</label>
@@ -568,16 +658,16 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
               </div>
 
               {approvalNeeded && (
-                <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                  ⚠️ Admin accounts at this school need approval from an existing admin before you can log in.
+                <p className="text-xs text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-lg px-3 py-2">
+                  ⚠️ Department President accounts need approval from a College Dean before you can log in.
                 </p>
               )}
-              {error && <p className="text-xs text-amber-600 font-medium">{error}</p>}
+              {error && <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">{error}</p>}
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-200 disabled:text-slate-600 text-slate-950 font-bold rounded-lg text-sm transition mt-2"
+                className="w-full py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-200 dark:disabled:bg-slate-700 disabled:text-slate-600 dark:disabled:text-slate-400 text-slate-950 font-bold rounded-lg text-sm transition mt-2"
               >
                 {submitting ? 'Creating account...' : 'Create Account'}
               </button>
@@ -585,9 +675,12 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
           </>
         )}
 
-        <p className="text-xs text-center text-slate-500">
+        <p className="text-xs text-center text-slate-500 dark:text-slate-400">
           Already registered?{' '}
-          <button onClick={onSwitchToLogin} className="text-orange-600 hover:underline font-semibold">
+          <button
+            onClick={onSwitchToLogin}
+            className="text-orange-600 dark:text-orange-400 hover:underline font-semibold"
+          >
             Log In
           </button>
         </p>

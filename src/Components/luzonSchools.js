@@ -250,8 +250,6 @@ export const PRIMARY_SCHOOLS = [
 ];
 
 // ---------- CITIES / MUNICIPALITIES PER REGION ----------
-// Cities listed here with no schools show "University/school not exist".
-// Any city used by a school above is added automatically.
 const CITIES_BY_REGION = {
   [NCR]: ['Caloocan', 'Las Piñas', 'Makati', 'Malabon', 'Mandaluyong', 'Manila', 'Marikina', 'Muntinlupa', 'Navotas', 'Parañaque', 'Pasay', 'Pasig', 'Pateros', 'Quezon City', 'San Juan', 'Taguig', 'Valenzuela'],
   [CAR]: ['Baguio', 'La Trinidad', 'Tabuk', 'Bontoc', 'Bangued', 'Lagawe'],
@@ -270,7 +268,6 @@ const SCHOOLS_BY_LEVEL = {
   Tertiary: LUZON_SCHOOLS,
 };
 
-// Cities/municipalities inside a region (alphabetical)
 export function getCities(region) {
   const set = new Set(CITIES_BY_REGION[region] || []);
   Object.values(SCHOOLS_BY_LEVEL)
@@ -281,7 +278,6 @@ export function getCities(region) {
   return [...set].sort((a, b) => a.localeCompare(b));
 }
 
-// Schools for an academic level ('Primary' | 'Secondary' | 'Tertiary') in a region + city
 export function getSchools(level, region, city) {
   return (SCHOOLS_BY_LEVEL[level] || [])
     .filter((sch) => sch.region === region && sch.city === city)
@@ -289,39 +285,80 @@ export function getSchools(level, region, city) {
 }
 
 export const DEGREE_PROGRAMS = [
-  'BS Accountancy',
-  'BS Agriculture',
-  'BS Architecture',
-  'BS Biology',
-  'BS Business Administration',
-  'BS Chemical Engineering',
-  'BS Chemistry',
-  'BS Civil Engineering',
-  'BS Computer Engineering',
-  'BS Computer Science',
-  'BS Criminology',
-  'BS Electrical Engineering',
-  'BS Electronics Engineering',
-  'BS Entrepreneurship',
-  'BS Hospitality Management',
-  'BS Industrial Engineering',
-  'BS Information Systems',
-  'BS Information Technology',
-  'BS Management Accounting',
-  'BS Mathematics',
-  'BS Mechanical Engineering',
-  'BS Medical Technology',
-  'BS Nursing',
-  'BS Pharmacy',
-  'BS Physical Therapy',
-  'BS Psychology',
-  'BS Social Work',
-  'BS Tourism Management',
-  'Bachelor of Elementary Education',
-  'Bachelor of Secondary Education',
-  'Bachelor of Fine Arts',
-  'AB Communication',
-  'AB English',
-  'AB Journalism',
-  'AB Political Science',
+  'BS in Chemical Engineering (BSCHE)',
+  'BS in Civil Engineering (BSCE)',
+  'BS in Computer Engineering (BSCPE)',
+  'BS in Electrical Engineering (BSEE)',
+  'Bachelor of Science in Architecture (BSA)',
+  'Bachelor of Science in Interior Design (BSID)',
+  'Bachelor in Fine Arts (BFA)',
+  'Bachelor of Secondary Education (BSE)',
+  'Bachelor of Technology and Livelihood Education (BTLEd)',
+  'Special Education',
+  'Bachelor of Science in Business Administration (BSBA)',
+  'Bachelor of Science in Entrepreneurship (BSENTREP)',
+  'Bachelor of Science in Office Administration (BSOA)',
+  'Bachelor in Public Administration (BPA)',
+  'BS in Applied Physics (BSAP)',
+  'BS in Computer Science (BSCS)',
+  'BS in Industrial Psychology (BSIP)',
+  'BS in Mathematics (BSMATH)',
 ];
+
+export const COLLEGES = [
+  'College of Engineering (CEN)',
+  'College of Architecture and Fine Arts (CAFA)',
+  'College of Education (CED)',
+  'College of Business Administration / College of Business and Public Administration (COBPA)',
+  'College of Arts and Sciences (CAS)',
+];
+
+export const PROGRAMS_BY_COLLEGE = {
+  'College of Engineering (CEN)': [
+    'BS in Chemical Engineering (BSCHE)',
+    'BS in Civil Engineering (BSCE)',
+    'BS in Computer Engineering (BSCPE)',
+    'BS in Electrical Engineering (BSEE)',
+  ],
+  'College of Architecture and Fine Arts (CAFA)': [
+    'Bachelor of Science in Architecture (BSA)',
+    'Bachelor of Science in Interior Design (BSID)',
+    'Bachelor in Fine Arts (BFA)',
+  ],
+  'College of Education (CED)': [
+    'Bachelor of Secondary Education (BSE)',
+    'Bachelor of Technology and Livelihood Education (BTLEd)',
+    'Special Education',
+  ],
+  'College of Business Administration / College of Business and Public Administration (COBPA)': [
+    'Bachelor of Science in Business Administration (BSBA)',
+    'Bachelor of Science in Entrepreneurship (BSENTREP)',
+    'Bachelor of Science in Office Administration (BSOA)',
+    'Bachelor in Public Administration (BPA)',
+  ],
+  'College of Arts and Sciences (CAS)': [
+    'BS in Applied Physics (BSAP)',
+    'BS in Computer Science (BSCS)',
+    'BS in Industrial Psychology (BSIP)',
+    'BS in Mathematics (BSMATH)',
+  ],
+};
+
+export const SCHOOL_ORGS = [
+  'Institute Student Government (ISG)',
+  'EARIST Technozette',
+];
+
+export const ORG_POSITIONS = [
+  'Member',
+  'President',
+  'Vice President',
+  'Secretary',
+  'Treasurer',
+  'Auditor',
+  'Public Relations Officer',
+];
+
+export function schoolExists(level, name, location) {
+  return (SCHOOLS_BY_LEVEL[level] || []).some((s) => s.name === name && `${s.city}, ${s.region}` === location);
+}

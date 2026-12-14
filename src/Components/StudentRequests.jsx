@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import { REQUEST_TYPES, TYPE_LABELS, formatDateTime, sameSchool } from './store';
 
-const inputCls = 'w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm';
-const labelCls = 'block text-xs text-slate-500 mb-1';
+const inputCls = 'w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-sm';
+const labelCls = 'block text-xs text-slate-500 dark:text-slate-400 mb-1';
 const FLOW = ['Submitted', 'Under Review', 'Resolved'];
 
 export function StatusTracker({ status }) {
   if (status === 'Closed') {
     return (
-      <span className="inline-block px-2.5 py-0.5 text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-300 rounded-full">
+      <span className="inline-block px-2.5 py-0.5 text-[11px] font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600 rounded-full">
         Closed
       </span>
     );
@@ -21,22 +21,32 @@ export function StatusTracker({ status }) {
           <span
             className={`px-2.5 py-0.5 text-[11px] font-semibold rounded-full border ${
               i === current
-                ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                ? 'bg-emerald-500 text-slate-950 border-emerald-400 dark:border-emerald-500/60'
                 : i < current
-                ? 'bg-emerald-100 text-emerald-700 border-emerald-300'
-                : 'bg-slate-50 text-slate-400 border-slate-200'
+                ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/40'
+                : 'bg-slate-50 dark:bg-slate-900 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700'
             }`}
           >
             {step}
           </span>
-          {i < FLOW.length - 1 && <span className="text-slate-600 text-xs">→</span>}
+          {i < FLOW.length - 1 && <span className="text-slate-600 dark:text-slate-300 text-xs">→</span>}
         </React.Fragment>
       ))}
     </div>
   );
 }
 
-export default function StudentRequests({ user, requests, onSubmit }) {
+export default function StudentRequests({ user, requests, onSubmit, onUpdate, onDelete }) {
+  // Only the student who submitted can confirm it's solved (close) or reopen it
+  const changeStatus = (r, status) => {
+    const now = new Date().toISOString();
+    onUpdate(r.id, {
+      status,
+      updatedAt: now,
+      history: [...(r.history || []), { status, at: now, by: r.anonymous ? 'Anonymous' : user.name }]
+    });
+  };
+
   const [type, setType] = useState('Request');
   const [category, setCategory] = useState(REQUEST_TYPES.Request[0]);
   const [description, setDescription] = useState('');
@@ -83,10 +93,10 @@ export default function StudentRequests({ user, requests, onSubmit }) {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+    <div className="grid grid-cols-1  gap-5">
       {/* NEW SUBMISSION */}
-      <form onSubmit={handleSubmit} className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 h-fit">
-        <h2 className="text-lg font-bold text-emerald-600">New Request / Report</h2>
+      <form onSubmit={handleSubmit} className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 space-y-3 h-fit">
+        <h2 className="text-lg font-bold text-emerald-600 dark:text-emerald-400">New Request / Report</h2>
 
         <div className="grid grid-cols-2 gap-2">
           {Object.keys(REQUEST_TYPES).map((t) => (
@@ -96,8 +106,8 @@ export default function StudentRequests({ user, requests, onSubmit }) {
               onClick={() => changeType(t)}
               className={`py-2.5 rounded-lg text-xs font-semibold border transition ${
                 type === t
-                  ? 'bg-orange-500 text-white border-orange-400'
-                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  ? 'bg-blue-600 text-white border-blue-400'
+                  : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
               }`}
             >
               {TYPE_LABELS[t]}
@@ -131,7 +141,7 @@ export default function StudentRequests({ user, requests, onSubmit }) {
         </div>
 
         {type === 'Report' && (
-          <label className="flex items-start gap-3 p-3 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer">
+          <label className="flex items-start gap-3 p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg cursor-pointer">
             <input
               type="checkbox"
               checked={anonymous}
@@ -139,8 +149,8 @@ export default function StudentRequests({ user, requests, onSubmit }) {
               className="mt-0.5 h-4 w-4 accent-emerald-500"
             />
             <span className="text-sm">
-              <span className="font-semibold text-slate-900">Submit anonymously</span>
-              <span className="block text-xs text-slate-500">
+              <span className="font-semibold text-slate-900 dark:text-white">Submit anonymously</span>
+              <span className="block text-xs text-slate-500 dark:text-slate-400">
                 Staff will not see your name. You can still track it here.
               </span>
             </span>
@@ -154,44 +164,71 @@ export default function StudentRequests({ user, requests, onSubmit }) {
           >
             Submit
           </button>
-          {success && <span className="text-xs text-emerald-700 font-medium">{success}</span>}
+          {success && <span className="text-xs text-emerald-700 dark:text-emerald-300 font-medium">{success}</span>}
         </div>
       </form>
 
       {/* TRACKING */}
       <div className="space-y-3">
-        <h2 className="text-lg font-bold text-orange-600">My Submissions</h2>
+        <h2 className="text-lg font-bold text-blue-600 dark:text-blue-400">My Submissions</h2>
         {mine.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-400 bg-white/60 border border-slate-200 border-dashed rounded-xl">
+          <div className="p-8 text-center text-sm text-slate-400 dark:text-slate-500 bg-white/60 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 border-dashed rounded-xl">
             You haven't submitted anything yet.
           </div>
         ) : (
           mine.map((r) => (
-            <div key={r.id} className="p-4 bg-white border border-slate-200 rounded-xl space-y-2">
+            <div key={r.id} className="p-4 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-bold text-slate-900">
+                <span className="text-sm font-bold text-slate-900 dark:text-white">
                   {TYPE_LABELS[r.type]} • {r.category}
                 </span>
                 {r.anonymous && (
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-300">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600">
                     Anonymous
                   </span>
                 )}
               </div>
               <StatusTracker status={r.status} />
-              <p className="text-sm text-slate-600 whitespace-pre-wrap">{r.description}</p>
+              <p className="text-sm text-slate-600 dark:text-slate-300 whitespace-pre-wrap">{r.description}</p>
               {r.response && (
-                <div className="p-3 bg-slate-50 border border-emerald-200 rounded-lg">
-                  <p className="text-[11px] font-semibold text-emerald-700 mb-1">
+                <div className="p-3 bg-slate-50 dark:bg-slate-900 border border-emerald-200 dark:border-emerald-500/30 rounded-lg">
+                  <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 mb-1">
                     Response from {r.respondedBy || 'staff'}
                   </p>
-                  <p className="text-sm text-slate-800 whitespace-pre-wrap">{r.response}</p>
+                  <p className="text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap">{r.response}</p>
                 </div>
               )}
-              <p className="text-[11px] text-slate-400">
-                Submitted {formatDateTime(r.createdAt)}
-                {r.updatedAt !== r.createdAt && ` • Updated ${formatDateTime(r.updatedAt)}`}
-              </p>
+              {r.status === 'Resolved' && (
+                <div className="p-3 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-lg space-y-2">
+                  <p className="text-xs text-emerald-700 dark:text-emerald-300">Staff marked this as resolved. Is it really solved?</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      onClick={() => changeStatus(r, 'Closed')}
+                      className="py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-lg text-xs transition"
+                    >
+                      ✓ Yes, close it
+                    </button>
+                    <button
+                      onClick={() => changeStatus(r, 'Under Review')}
+                      className="py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 font-semibold rounded-lg text-xs transition"
+                    >
+                      Not yet, reopen
+                    </button>
+                  </div>
+                </div>
+              )}
+              <div className="flex items-start justify-between gap-2 text-[11px] text-slate-400 dark:text-slate-500">
+                <p>
+                  Submitted {formatDateTime(r.createdAt)}
+                  {r.updatedAt !== r.createdAt && ` • Updated ${formatDateTime(r.updatedAt)}`}
+                </p>
+                <button
+                  onClick={() => window.confirm('Delete this submission? This cannot be undone.') && onDelete(r.id)}
+                  className="shrink-0 text-red-600 dark:text-red-400 hover:text-red-600 dark:hover:text-red-300 font-semibold"
+                >
+                  Delete
+                </button>
+              </div>
             </div>
           ))
         )}
