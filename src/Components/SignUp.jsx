@@ -178,7 +178,6 @@ export default function SignUp({ onSignUpSuccess, onSwitchToLogin, onClose }) {
         orgEmail: formData.orgEmail
       })
     };
-
     setSubmitting(true);
     try {
       const saved = await registerUser(newUserRecord, formData.password);

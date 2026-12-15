@@ -104,6 +104,8 @@ function isFoundingKey(c) {
 }
 
 function foundingRecord(c) {
+  const collegeDept = c.collegeDept || 'College of Engineering (CEN)';
+
   return {
     category: 'College Dean',
     academicLevel: c.academicLevel,
@@ -114,7 +116,7 @@ function foundingRecord(c) {
     email: 'dean@edukonek.ph',
     school: c.school,
     schoolLocation: c.schoolLocation,
-    collegeDept: c.collegeDept || 'College of Engineering (CEN)',
+    collegeDept,
     role: 'College Dean',
     phone: '09170000000',
     status: 'approved',
